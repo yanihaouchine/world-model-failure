@@ -43,12 +43,14 @@ class CheckpointEval(BaseCallback):
         self.out_dir, self.every, self.n_eval, self.eval_seed = out_dir, every, n_eval, eval_seed
         self.csv_path = os.path.join(out_dir, "checkpoints.csv")
         self.t0 = time.time()
+        self.last = 0
         if not os.path.exists(self.csv_path):
             with open(self.csv_path, "w", newline="") as f:
                 csv.writer(f).writerow(["timesteps", "success_rate", "n_eval", "wall_min", "path"])
 
     def _on_step(self):
-        if self.num_timesteps % self.every == 0:
+        if self.num_timesteps // self.every > self.last:
+            self.last = self.num_timesteps // self.every
             path = os.path.join(self.out_dir, f"tqc_{self.num_timesteps}.zip")
             self.model.save(path)
             sr = evaluate(self.model, self.n_eval, self.eval_seed)
@@ -67,16 +69,20 @@ def main():
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--out", default="runs/policy")
     p.add_argument("--threads", type=int, default=4)
+    p.add_argument("--n-envs", type=int, default=1)
+    p.add_argument("--batch-size", type=int, default=2048)
+    p.add_argument("--gradient-steps", type=int, default=1)
     a = p.parse_args()
 
     torch.set_num_threads(a.threads)
     os.makedirs(a.out, exist_ok=True)
-    env = make_env()
+    from stable_baselines3.common.env_util import make_vec_env
+    env = make_vec_env(make_env, n_envs=a.n_envs, seed=a.seed)
     model = TQC(
         "MultiInputPolicy", env,
         replay_buffer_class=HerReplayBuffer,
         replay_buffer_kwargs=dict(goal_selection_strategy="future", n_sampled_goal=4),
-        buffer_size=1_000_000, batch_size=2048, gamma=0.95, learning_rate=1e-3, tau=0.05,
+        buffer_size=1_000_000, batch_size=a.batch_size, gradient_steps=a.gradient_steps, gamma=0.95, learning_rate=1e-3, tau=0.05,
         policy_kwargs=dict(net_arch=[512, 512, 512], n_critics=2),
         seed=a.seed, verbose=1,
     )
