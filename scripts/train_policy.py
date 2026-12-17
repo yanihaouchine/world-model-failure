@@ -82,7 +82,7 @@ def main():
         "MultiInputPolicy", env,
         replay_buffer_class=HerReplayBuffer,
         replay_buffer_kwargs=dict(goal_selection_strategy="future", n_sampled_goal=4),
-        buffer_size=1_000_000, batch_size=a.batch_size, gradient_steps=a.gradient_steps, gamma=0.95, learning_rate=1e-3, tau=0.05,
+        buffer_size=1_000_000, batch_size=a.batch_size, gradient_steps=a.gradient_steps, learning_starts=1000, gamma=0.95, learning_rate=1e-3, tau=0.05,
         policy_kwargs=dict(net_arch=[512, 512, 512], n_critics=2),
         seed=a.seed, verbose=1,
     )
